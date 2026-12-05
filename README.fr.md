@@ -22,7 +22,7 @@ Sumi affiche une petite pilule noire en haut de l'écran. Elle donne l'heure, pu
 
 [**Télécharger Sumi pour Windows**](https://github.com/Rateur/sumi/releases/latest/download/Sumi-setup.exe) (10 et 11, 64 bits), ou choisissez une version sur la [page des releases](https://github.com/Rateur/sumi/releases).
 
-L'installateur n'est pas encore signé. Votre navigateur peut le retenir comme peu téléchargé : conservez-le depuis sa liste de téléchargements. Windows signale ensuite un éditeur inconnu : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. Une version Microsoft Store, signée par Microsoft, arrive : voir la [politique de signature du code](https://sumi.rateur.fr/fr/docs/code-signing/). Pour quitter Sumi, passez par son icône dans la zone de notification.
+L'installateur n'est pas encore signé. Votre navigateur peut le retenir comme peu téléchargé : conservez-le depuis sa liste de téléchargements. Windows signale ensuite un éditeur inconnu : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**. Une version Microsoft Store, signée par Microsoft, arrive : voir la [politique de signature du code](https://sumi.rateur.fr/fr/docs/code-signing/). Sumi se lance avec Windows. Son icône dans la zone de notification ouvre ses [réglages](https://sumi.rateur.fr/fr/docs/settings/) et le quitte.
 
 ## Feuille de route
 
@@ -37,7 +37,9 @@ Chaque étape sort dans sa propre version. La 1.0 sera prête quand toutes les c
 - [x] Ranger l'île en un fin trait en haut d'un balayage, ou seule au repos ; une icône vivante dans la zone de notification, avec le micro, la caméra et la musique, qui la range ou la fait revenir (0.7.0)
 - [x] La météo depuis la barre de commande, via [Open-Meteo](https://open-meteo.com) ; les batteries du PC et de ses appareils Bluetooth, y compris celles que Windows n'affiche pas, avec un coup d'œil quand vous branchez le PC, quand sa batterie faiblit ou qu'un appareil se connecte (0.8.0)
 - [x] L'historique du presse-papiers dans la barre de commande (`Win+Alt+V`), chaque élément collé là où vous étiez, avec son action sur Tab ; une capture (`Win+Alt+C`) qui copie une couleur, un texte ou un code QR depuis l'écran (0.9.0)
-- [ ] Les réglages (écran, thème, langue, raccourcis), les mises à jour automatiques et le Microsoft Store
+- [ ] Les réglages (langue, raccourcis, lancement avec Windows, ce qui se range seul, le carillon du minuteur, l'alerte de batterie) (0.10)
+- [ ] Le choix de l'écran où se trouve l'île (0.11)
+- [ ] Les mises à jour automatiques et le Microsoft Store (1.0)
 
 ## Comment c'est fait
 
@@ -53,7 +55,7 @@ Sumi est une app [Tauri 2](https://v2.tauri.app). Un cœur en Rust dialogue avec
 
 ## Confidentialité
 
-Sumi ne collecte rien. Sa seule requête réseau est la météo, et seulement après votre accord dans la barre de commande. À chaque demande, [Open-Meteo](https://open-meteo.com) reçoit la ville tapée et votre adresse IP, qu'il garde dans ses journaux jusqu'à 90 jours ([conditions](https://open-meteo.com/en/terms)). Votre oui et la dernière ville demandée restent sur ce PC, chiffrés pour votre compte Windows, jusqu'à ce que vous choisissiez **Oublier la météo** dans le menu de l'icône de Sumi. L'historique du presse-papiers, une fois autorisé, reste sur ce PC, chiffré pour votre compte Windows, et n'est envoyé nulle part. L'écran figé d'une capture reste en mémoire et disparaît dès qu'elle se termine, et son texte est lu sur ce PC par Windows.
+Sumi ne collecte rien. Sa seule requête réseau est la météo, et seulement après votre accord dans la barre de commande. À chaque demande, [Open-Meteo](https://open-meteo.com) reçoit la ville tapée et votre adresse IP, qu'il garde dans ses journaux jusqu'à 90 jours ([conditions](https://open-meteo.com/en/terms)). Votre oui et la dernière ville demandée restent sur ce PC, chiffrés pour votre compte Windows, jusqu'à ce que vous choisissiez **Oublier la météo** dans le menu de l'icône de Sumi ou dans ses réglages. L'historique du presse-papiers, une fois autorisé, reste sur ce PC, chiffré pour votre compte Windows, et n'est envoyé nulle part. L'écran figé d'une capture reste en mémoire et disparaît dès qu'elle se termine, et son texte est lu sur ce PC par Windows. Vos réglages sont un simple fichier sur ce PC, qui ne contient que vos choix.
 
 ## Contribuer
 

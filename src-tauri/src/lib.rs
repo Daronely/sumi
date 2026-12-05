@@ -11,7 +11,9 @@
 //! own that sleeps in its message loop, once the history is allowed. `capture` runs a thread only from its shortcut
 //! until its windows are gone, and emits capture://pixel and capture://box meanwhile. `timers`, `welcome` and `weather`
 //! only answer the page: the first plays the timers' chime, the second keeps the first-launch welcome's flag, the last
-//! the weather's yes and city, and emits weather://forget from the tray's forget.
+//! the weather's yes and city, and emits weather://forget from the tray's forget. `settings` keeps the settings file
+//! and opens the settings window, and emits settings://changed as it changes them; `startup` writes the `Run` value
+//! that starts Sumi with Windows.
 
 mod apps;
 mod bar;
@@ -24,6 +26,8 @@ mod media;
 mod pads;
 mod power;
 mod privacy;
+mod settings;
+mod startup;
 mod timers;
 mod tray;
 mod volume;
@@ -96,6 +100,12 @@ pub fn run() {
             privacy::privacy_mute,
             privacy::privacy_settings,
             privacy::privacy_show,
+            settings::settings_view,
+            settings::settings_set,
+            settings::settings_startup,
+            settings::settings_act,
+            settings::settings_record,
+            settings::settings_open,
             timers::timer_chime,
             tray::set_tray,
             volume::volume,
@@ -114,9 +124,10 @@ pub fn run() {
                 )?;
             }
 
-            bar::register(app.handle());
+            settings::start(app.handle());
+            bar::setup(app.handle(), settings::get(app.handle()).shortcuts.each());
             // Where the shortcut can still be found once the welcome has gone by.
-            let tip = bar::bar_shortcut(app.state())
+            let tip = bar::bar_shortcut(app.handle().clone())
                 .map_or("Sumi".into(), |keys| format!("Sumi · {keys}"));
             // The island has no title bar and no taskbar button: the tray icon is how you quit.
             tray::build(app, tip)?;
