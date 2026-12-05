@@ -4,6 +4,7 @@ import { MERGE, TUCK, TUCK_AFTER, TUCK_AFTER_CLICK } from './motion'
 import { TOP } from './shapes'
 import { Spring } from './spring'
 import {
+  AUTO,
   DRAINS,
   drag,
   kinds,
@@ -20,6 +21,7 @@ import {
 
 const call: Activity = { id: 'call', kind: 'call', mic: true, camera: false }
 const song: Activity = { id: 'spotify', kind: 'music', title: 'Intro', artist: 'The xx', color: '#fff' }
+const asleep: Activity = { id: 'spotify', kind: 'music', title: 'Intro', artist: 'The xx', color: '#fff', asleep: true }
 // Ends at 60 s.
 const timer: Activity = { id: 't', kind: 'timer', endsAt: 60_000, total: 60_000 }
 const none = { tagged: false, bar: false, welcome: false }
@@ -44,6 +46,10 @@ describe('kinds', () => {
     const shown = kinds({ island: timer, ...none, peek: true }, 0)
     expect(shown).toEqual(['timer', 'peek'])
     expect(tucksItself(shown)).toBe(false)
+  })
+
+  it('counts a song asleep in the bubble as the time', () => {
+    expect(kinds({ bubble: asleep, ...none }, 0)).toEqual(['time', 'time'])
   })
 
   it('tells an end peek from a done pill', () => {
@@ -77,6 +83,43 @@ describe('tucksAfter', () => {
   })
 })
 
+describe('the settings', () => {
+  const picked = (music: 'stays' | 'tucks', timer: 'stays' | 'tucks', time: 'stays' | 'tucks') => ({
+    ...AUTO,
+    music,
+    timer,
+    time,
+  })
+
+  it('let the music tuck itself, and keep it tucked as a song starts', () => {
+    const policy = picked('tucks', 'tucks', 'tucks')
+    expect(tucksItself(['music', 'time'], policy)).toBe(true)
+    expect(tucksAfter(['music'], false, policy)).toBe(TUCK_AFTER)
+    expect(wakes([], [song], 'shown', 0, policy)).toBe(false)
+  })
+
+  it('keep the time or a running timer out, and a new timer brings the island back', () => {
+    const policy = picked('stays', 'stays', 'stays')
+    expect(tucksItself(['time'], policy)).toBe(false)
+    expect(tucksAfter(['timer'], true, policy)).toBeUndefined()
+    expect(wakes([], [timer], 'shown', 0, policy)).toBe(true)
+  })
+
+  it('need everything shown to tuck', () => {
+    const policy = picked('stays', 'tucks', 'tucks')
+    expect(tucksItself(['timer', 'time'], policy)).toBe(true)
+    expect(tucksItself(['music', 'time'], policy)).toBe(false)
+  })
+
+  it('never let a call, the dot, the bar or a timer that rings tuck', () => {
+    const policy = picked('tucks', 'tucks', 'tucks')
+    for (const kind of ['call', 'privacy', 'bar', 'capture', 'welcome', 'peek', 'done'] as const) {
+      expect(tucksItself(['time', kind], policy)).toBe(false)
+    }
+    expect(wakes(marks([timer], 59_000), [timer], 'shown', 60_000, policy)).toBe(true)
+  })
+})
+
 describe('wakes', () => {
   it('brings the island back for a call or a song that starts', () => {
     expect(wakes([], [call], 'shown', 0)).toBe(true)
@@ -101,6 +144,11 @@ describe('wakes', () => {
     // The island looks again at each change: once with the song, once after it left.
     expect(wakes(marks([song], 0), [song], 'shown', 0)).toBe(false)
     expect(wakes(marks([], 60_000), [song], 'shown', 61_000)).toBe(true)
+  })
+
+  it('leaves it tucked as a song falls asleep, and brings it back as it plays again', () => {
+    expect(wakes(marks([song], 0), [asleep], 'shown', 60_000)).toBe(false)
+    expect(wakes(marks([asleep], 60_000), [song], 'shown', 90_000)).toBe(true)
   })
 
   it('lets only a call and a timer that ends through while you are busy', () => {

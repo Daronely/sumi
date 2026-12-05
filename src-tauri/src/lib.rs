@@ -3,14 +3,17 @@
 //! window and window moves on the main thread and only feeds that poll. `tray` draws the tray icon as the page says
 //! and emits island://tuck from a left click or the menu's tuck item.
 //! `media` emits media://players and media://artwork, and `privacy` privacy://state, each from a thread of its own
-//! that sleeps until Windows calls back; media's also wakes to read a late artwork again. `power` emits power://plugged,
+//! that sleeps until Windows calls back; media's also wakes to read a late artwork again. `volume` emits volume://level
+//! the same way, from a thread that runs only while the music panel is open. `power` emits power://plugged,
 //! power://low, power://device, power://device-low, power://device-gone and power://battery the same way, with the
 //! levels `fastpair`, `xbox` and `pads` read where Windows doesn't. `apps` reads Start's list once on a thread that
 //! then ends, and `bar` hears the command bar's shortcuts through Windows. `clipboard` hears copies from a thread of its
 //! own that sleeps in its message loop, once the history is allowed. `capture` runs a thread only from its shortcut
 //! until its windows are gone, and emits capture://pixel and capture://box meanwhile. `timers`, `welcome` and `weather`
 //! only answer the page: the first plays the timers' chime, the second keeps the first-launch welcome's flag, the last
-//! the weather's yes and city, and emits weather://forget from the tray's forget.
+//! the weather's yes and city, and emits weather://forget from the tray's forget. `settings` keeps the settings file
+//! and opens the settings window, and emits settings://changed as it changes them; `startup` writes the `Run` value
+//! that starts Sumi with Windows.
 
 mod apps;
 mod bar;
@@ -23,8 +26,11 @@ mod media;
 mod pads;
 mod power;
 mod privacy;
+mod settings;
+mod startup;
 mod timers;
 mod tray;
+mod volume;
 mod weather;
 mod welcome;
 mod xbox;
@@ -63,6 +69,7 @@ pub fn run() {
         .manage(bar::Bar::default())
         .manage(clipboard::Clipboard::default())
         .manage(capture::Capture::default())
+        .manage(volume::Volume::default())
         .invoke_handler(tauri::generate_handler![
             island::set_island_rects,
             island::set_island_expanded,
@@ -93,8 +100,15 @@ pub fn run() {
             privacy::privacy_mute,
             privacy::privacy_settings,
             privacy::privacy_show,
+            settings::settings_view,
+            settings::settings_set,
+            settings::settings_startup,
+            settings::settings_act,
+            settings::settings_record,
+            settings::settings_open,
             timers::timer_chime,
             tray::set_tray,
+            volume::volume,
             weather::weather_kept,
             weather::weather_allow,
             weather::weather_city,
@@ -110,9 +124,10 @@ pub fn run() {
                 )?;
             }
 
-            bar::register(app.handle());
+            settings::start(app.handle());
+            bar::setup(app.handle(), settings::get(app.handle()).shortcuts.each());
             // Where the shortcut can still be found once the welcome has gone by.
-            let tip = bar::bar_shortcut(app.state())
+            let tip = bar::bar_shortcut(app.handle().clone())
                 .map_or("Sumi".into(), |keys| format!("Sumi · {keys}"));
             // The island has no title bar and no taskbar button: the tray icon is how you quit.
             tray::build(app, tip)?;

@@ -6,7 +6,7 @@
   import { MediaQuery, SvelteMap } from 'svelte/reactivity'
   import { fade as dissolve } from 'svelte/transition'
   import { innerHeight, innerWidth } from 'svelte/reactivity/window'
-  import { arrange, peeks, stillPicked, type Activity, type Arrangement, type Presence } from './lib/activities'
+  import { arrange, asleep, peeks, stillPicked, type Activity, type Arrangement, type Presence } from './lib/activities'
   import {
     formatBubbleTime,
     formatCountdown,
@@ -66,7 +66,6 @@
     nobody,
     position,
     remaining,
-    shown as showing,
     songs,
     update,
     type Artwork,
@@ -135,7 +134,9 @@
     type Sky,
   } from './lib/weather'
   import { WORDS, announce, keysOf } from './lib/welcome'
+  import { langFor, type Settings, type View as SettingsView } from './lib/settings'
   import {
+    AUTO,
     DRAINS,
     drag,
     kinds,
@@ -147,6 +148,7 @@
     wakes,
     type Direction,
     type Notch,
+    type Policy,
     type Tucker,
   } from './lib/tuck'
   import { TRAY, badge, tip, type Tray } from './lib/tray'
@@ -163,6 +165,7 @@
     searchKey,
     swatchOf,
     type Action,
+    type Format,
     type Landed,
   } from './lib/clipboard'
   import {
@@ -225,8 +228,11 @@
   let card = $state(false)
   let tagTimer: ReturnType<typeof setTimeout> | undefined
   // The command bar: its line, and the peek it folds into after Enter. Its shortcut, Start's apps and whether Claude's
-  // app is installed come from Rust; the demo brings stand-ins.
-  const lang: Lang = langOf(location.search, navigator.language)
+  // app is installed come from Rust; the demo brings stand-ins. The language, what tucks itself and the format a
+  // captured colour is copied in follow the settings.
+  let lang = $state<Lang>(langOf(location.search, navigator.language))
+  let policy = $state<Policy>(AUTO)
+  let colour = $state<Format>('hex')
   let barOpen = $state(false)
   let line = $state('')
   let launch = $state<ReturnType<typeof markOf> & { text: string; swatch?: string }>()
@@ -1174,6 +1180,10 @@
         consented = false
         here = undefined
       }),
+      listen<Settings>('settings://changed', ({ payload }) => {
+        apply(payload)
+        invoke<string | null>('bar_shortcut').then((keys) => (shortcut = keys ?? undefined))
+      }),
     ]
     return () => stops.forEach((stop) => stop.then((unlisten) => unlisten()))
   })
@@ -1284,6 +1294,14 @@
 
   const ask = <T>(command: string, fallback: T) =>
     tauri ? invoke<T>(command).catch(() => fallback) : Promise.resolve(fallback)
+
+  // The settings window's choices, read at launch and as they change.
+  function apply(settings: Settings) {
+    lang = langFor(settings.language, location.search, navigator.language)
+    policy = { ...AUTO, ...settings.tuck }
+    colour = settings.colour
+  }
+  ask<SettingsView | null>('settings_view', null).then((view) => view && apply(view.settings))
   Promise.all([
     ask<Presence>('island_presence', 'shown'),
     ask('welcome_pending', false),
@@ -1445,7 +1463,8 @@
 
   // --- Music ---
 
-  // Every player Windows can see. A paused one stays a minute, and one that vanishes for a moment is held.
+  // Every player Windows can see. A paused one keeps the island a minute, then sleeps in the bubble until it plays or
+  // goes, and one that vanishes for a moment is held.
   let players: Players = nobody()
   let latest: Player[] = []
   let heard = false
@@ -1464,7 +1483,7 @@
   function refresh(kept = inPanel) {
     const t = Date.now()
     players = update(players, latest, t, kept)
-    music = songs(showing(players, t), artwork)
+    music = songs(players, t, artwork)
     prefer = stillPicked(prefer, [...activities, ...music])
     // The player's own word after a seek takes over from the place the bar was dropped at.
     const answer = scrub && !scrub.held && latest.find((p) => p.id === scrub!.id)
@@ -1514,9 +1533,40 @@
     }
   })
 
-  function control(action: 'play' | 'pause' | 'next' | 'previous') {
-    const id = parts.player?.id
+  function control(action: 'play' | 'pause' | 'next' | 'previous', id = parts.player?.id) {
     if (tauri && id) invoke('media_control', { id, action })
+  }
+
+  // --- Volume ---
+
+  // Windows' volume, from 0 to 1, which Rust reads only while the music panel is open. Null until it is read, or when
+  // it can't be, which hides the slider. The demo's stands in for it. `leveling` is a drag on the slider, which keeps
+  // the place the cursor gives over the levels coming back.
+  let volume = $state<number | null>(tauri ? null : 0.6)
+  let leveling = $state(false)
+  let loudness = $state<HTMLElement>()
+  const percent = new Intl.NumberFormat(lang, { style: 'percent' })
+  // What each key moves it by, in %.
+  const STEPS: Record<string, number> = { ArrowLeft: -2, ArrowDown: -2, ArrowRight: 2, ArrowUp: 2, PageDown: -10, PageUp: 10 }
+  const playerOpen = $derived(!!parts.player)
+  $effect(() => {
+    if (!tauri || !playerOpen) return
+    invoke('volume', { open: true }).catch(console.error)
+    return () => {
+      invoke('volume', { open: false }).catch(console.error)
+    }
+  })
+  $effect(() => {
+    if (!tauri) return
+    const stop = listen<number | null>('volume://level', ({ payload }) => leveling || (volume = payload))
+    return () => {
+      stop.then((unlisten) => unlisten())
+    }
+  })
+
+  function setVolume(to: number) {
+    volume = Math.min(1, Math.max(0, to))
+    if (tauri) invoke('volume', { open: true, level: volume }).catch(console.error)
   }
 
   // --- Privacy state, tag size and card ---
@@ -1903,7 +1953,7 @@
     const [list, at, tag, off] = [[...activities, ...music], now.getTime(), tagged(privacy), hidden]
     untrack(() => {
       if (!away() || off) return
-      if (tag || wakes(seen, list, presence, at)) untuck()
+      if (tag || wakes(seen, list, presence, at, policy)) untuck()
       else seen = marks(list, at)
     })
   })
@@ -1928,7 +1978,7 @@
       now.getTime(),
     ),
   )
-  const resting = $derived(atRest ? tucksAfter(showsNow, false) : undefined)
+  const resting = $derived(atRest ? tucksAfter(showsNow, false, policy) : undefined)
   let waiting: ReturnType<typeof setTimeout> | undefined
   $effect(() => {
     const wait = resting
@@ -1941,7 +1991,7 @@
   // panel's closing has reached the wait above.
   function elsewhere() {
     flushed().then(() => {
-      const wait = atRest ? tucksAfter(showsNow, true) : undefined
+      const wait = atRest ? tucksAfter(showsNow, true, policy) : undefined
       if (wait === undefined) return
       clearTimeout(waiting)
       waiting = setTimeout(() => tuckIn('auto'), wait)
@@ -1960,8 +2010,8 @@
   const trayTip = $derived(tip(privacy, music, keys, lang))
   const trayTuck = $derived(TRAY[lang][away() ? 'back' : 'tuck'])
   $effect(() => {
-    const { pause, clear, forget, quit } = TRAY[lang]
-    const tray: Tray = { badge: trayBadge, tip: trayTip, tuck: trayTuck, pause, clear, forget, quit }
+    const { pause, clear, forget, settings, quit } = TRAY[lang]
+    const tray: Tray = { badge: trayBadge, tip: trayTip, tuck: trayTuck, pause, clear, forget, settings, quit }
     if (tauri) invoke('set_tray', { tray }).catch(console.error)
   })
 
@@ -2054,8 +2104,8 @@
     if (choice.kind === 'clipboard') return allowing ? allow() : read().then(shows)
     // The bar folds into the capture's pill, and keeps the focus for its keys.
     if (choice.kind === 'capture') return startCapture()
-    // An app or a site takes the focus; the batteries panel keeps it for the arrows.
-    closeBar(choice.kind !== 'app' && choice.kind !== 'ask' && choice.kind !== 'battery')
+    // An app, a site or the settings window takes the focus; the batteries panel keeps it for the arrows.
+    closeBar(choice.kind !== 'app' && choice.kind !== 'ask' && choice.kind !== 'settings' && choice.kind !== 'battery')
     const t = Date.now()
     if (choice.kind === 'timer') {
       swell = true
@@ -2065,7 +2115,10 @@
     else if (choice.kind === 'resume') edit(choice.id, (a) => resume(a, t))
     else if (choice.kind === 'stop') dismiss(choice.id)
     else if (choice.kind === 'battery') openBatteries(true)
-    else if (choice.kind === 'clock') {
+    else if (choice.kind === 'settings') {
+      show({ text: choice.label, ...markOf(choice) }, 1200)
+      if (tauri) invoke('settings_open').catch(console.error)
+    } else if (choice.kind === 'clock') {
       telling = true
       clearTimeout(launchTimer)
       launchTimer = setTimeout(() => (telling = false), 2500)
@@ -2362,7 +2415,7 @@
 
   // The result holds 3 s, then the island goes back to what it showed, the bead back into it. Esc goes back at once.
   async function land(captured: Captured) {
-    const next = copied(captured, lang)
+    const next = copied(captured, lang, colour)
     if (!next) {
       captureView = undefined
       spoken = ''
@@ -2497,10 +2550,13 @@
 
   // --- Bubble swap and seek ---
 
-  // As on the iPhone, a click on the bubble brings what it holds to the island. A call keeps its place.
+  // As on the iPhone, a click on the bubble brings what it holds to the island. A call keeps its place. A song asleep
+  // plays instead: playing, it takes the island back.
   const swaps = $derived(arrangement.island?.kind !== 'call' && !barOpen && !launch && !telling)
   function swap() {
-    if (beside && swaps) prefer = beside.id
+    if (!beside || !swaps) return
+    if (asleep(beside)) control('play', beside.id)
+    else prefer = beside.id
   }
 
   // What a screen reader hears of a song, the time or a timer, which the island and the bubble show as a picture or
@@ -2545,13 +2601,14 @@
     })
   })
 
-  // Where the cursor is on the bar, in ms of the song shown.
-  const under = ({ clientX }: PointerEvent) => {
-    const end = parts.player?.player?.endMs
-    if (!bar || !end) return 0
-    const { left, width } = bar.getBoundingClientRect()
-    return ((clientX - left) / width) * end
+  // Where the cursor is along a rail, from 0 at its left end to 1 at its right end.
+  const along = ({ clientX }: PointerEvent, rail?: HTMLElement) => {
+    if (!rail) return 0
+    const { left, width } = rail.getBoundingClientRect()
+    return (clientX - left) / width
   }
+  // Where the cursor is on the bar, in ms of the song shown.
+  const under = (event: PointerEvent) => along(event, bar) * (parts.player?.player?.endMs ?? 0)
 
   // In the panel the browser moves the progress bar on its own, and the times tick once a second while it plays.
   let played = $state<HTMLElement>()
@@ -2726,6 +2783,14 @@
   </svg>
 {/snippet}
 
+<!-- The volume's ends: a speaker, quiet at the left, loud at the right. -->
+{#snippet speaker(loud: boolean)}
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 9.5h3.5L11 5.5v13l-4.5-4H3z" />
+    <path class="waves" d={loud ? 'M14.5 9a4 4 0 0 1 0 6M17.5 6a8 8 0 0 1 0 12' : 'M14.5 9a4 4 0 0 1 0 6'} />
+  </svg>
+{/snippet}
+
 {#snippet microphone(crossed: boolean)}
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
@@ -2775,6 +2840,12 @@
   {:else if activity.kind === 'timer'}
     <span class="countdown" class:paused={activity.left !== undefined}>
       {@render digits(formatCountdown(activity.left ?? activity.endsAt - now.getTime(), true))}
+    </span>
+  {:else if activity.asleep}
+    <!-- A song asleep: its artwork dimmed under a play glyph, which a click does. -->
+    <span class="art asleep">
+      {#if activity.art}<img src={activity.art} alt="" />{/if}
+      {@render icon('play')}
     </span>
   {:else if activity.art}
     <span class="art" style:background={activity.color}><img src={activity.art} alt="" /></span>
@@ -3012,6 +3083,45 @@
             {@render icon('next')}
           </button>
         </span>
+        {#if volume !== null}
+          <!-- Windows' volume, drawn and moved as the progress bar. Its name is "Volume" in French too. -->
+          <span class="progress volume muted" in:enter={{ step: 4 }} out:exit|global>
+            {@render speaker(false)}
+            <span
+              class="scrub"
+              class:held={leveling}
+              {lang}
+              role="slider"
+              tabindex="0"
+              aria-label="Volume"
+              aria-disabled={false}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(volume * 100)}
+              aria-valuetext={percent.format(volume)}
+              onpointerdown={(event) => {
+                if (event.button !== 0) return
+                event.currentTarget.setPointerCapture(event.pointerId)
+                leveling = true
+                setVolume(along(event, loudness))
+              }}
+              onpointermove={(event) => leveling && setVolume(along(event, loudness))}
+              onpointerup={() => (leveling = false)}
+              onpointercancel={() => (leveling = false)}
+              onkeydown={(event) => {
+                const step = STEPS[event.key]
+                if (!step) return
+                event.preventDefault()
+                setVolume((Math.round((volume ?? 0) * 100) + step) / 100)
+              }}
+            >
+              <span class="rail" bind:this={loudness}>
+                <span style:background={parts.player.color} style:transform="scaleX({volume})"></span>
+              </span>
+            </span>
+            {@render speaker(true)}
+          </span>
+        {/if}
       {/if}
     {/if}
     <!-- The time and the date are written in Windows' own language, which may be neither French nor English. -->
@@ -3290,7 +3400,11 @@
   <button
     type="button"
     class="island bubble"
-    aria-label={swaps ? ['Show', spokenOf(beside), 'in the island'].filter(Boolean).join(' ') : spokenOf(beside)}
+    aria-label={!swaps
+      ? spokenOf(beside)
+      : asleep(beside)
+        ? `Play ${spokenOf(beside)}`
+        : ['Show', spokenOf(beside), 'in the island'].filter(Boolean).join(' ')}
     aria-disabled={!swaps}
     inert={!beside}
     style={place(geometry.dot)}
@@ -3789,13 +3903,14 @@
     pointer-events: none;
   }
 
-  /* The music panel: artwork, title and equalizer, then the progress, then the controls. */
+  /* The music panel: artwork, title and equalizer, then the progress, then the controls, then the volume. */
   .player {
     display: grid;
     grid-template:
       'art meta eq' auto
       'bar bar bar' auto
-      'controls controls controls' auto / auto minmax(0, 1fr) auto;
+      'controls controls controls' auto
+      'volume volume volume' auto / auto minmax(0, 1fr) auto;
     align-content: center;
     gap: 12px;
     padding: 0 20px;
@@ -3822,6 +3937,24 @@
     display: flex;
     align-items: center;
     gap: 10px;
+  }
+
+  .volume {
+    grid-area: volume;
+  }
+
+  .volume svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+
+  .volume .waves {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
   }
 
   /* Taller than the bar it holds, so it is easy to catch. Like on the iPhone, the bar thickens under the cursor. */
@@ -4187,6 +4320,19 @@
 
   .bubble .art {
     border-radius: 50%;
+  }
+
+  /* Dimmed on the black bubble, the artwork keeps the white glyph at AA contrast whatever its colours. */
+  .asleep > img {
+    opacity: 0.4;
+  }
+
+  .asleep svg {
+    grid-area: 1 / 1;
+    width: 12px;
+    height: 12px;
+    margin: auto;
+    fill: #fff;
   }
 
   /* The privacy tag. As a disc, what it holds sits in a row from its left end. Its card is PrivacyCard.svelte. */

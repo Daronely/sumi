@@ -24,6 +24,7 @@ export const home = {
 		askLine: 'Win + Alt + S, then type.',
 		askApp: 'open discord',
 		askQuestion: 'claude what does sumi mean',
+		settingsAsk: 'sumi settings',
 		askNote: 'Claude opens in its app if you have it, otherwise in your browser. You send the question yourself.',
 		roadmapTitle: 'Roadmap',
 		roadmap: [
@@ -39,7 +40,8 @@ export const home = {
 			{ title: 'Weather', text: 'Type weather Lyon. The city goes to Open-Meteo only after you allow it.', tag: '0.8.0' },
 			{ title: 'Battery', text: 'Your PC and your Bluetooth devices in one panel, even ones Windows can’t read.', tag: '0.8.0' },
 			{ title: 'Clipboard and capture', text: 'Win + Alt + V opens your clipboard history. Win + Alt + C copies a color, text or a QR code off the screen.', tag: '0.9.0' },
-			{ title: 'Settings', text: 'Choose the screen, theme, language and shortcuts. Sumi also comes to the Microsoft Store.', tag: 'next' },
+			{ title: 'Settings', text: 'Choose the language, the shortcuts and what tucks itself away.', tag: '0.10.0' },
+			{ title: 'Your screen', text: 'Choose the screen the island sits on.', tag: '0.11.0' },
 		],
 		quietTitle: 'Never in the way.',
 		quiet: [
@@ -89,6 +91,7 @@ export const home = {
 		askLine: 'Win + Alt + S, puis tapez.',
 		askApp: 'ouvre discord',
 		askQuestion: 'claude que veut dire sumi',
+		settingsAsk: 'réglages de Sumi',
 		askNote: 'Claude s’ouvre dans son app si vous l’avez, sinon dans votre navigateur. C’est vous qui envoyez la question.',
 		roadmapTitle: 'Feuille de route',
 		roadmap: [
@@ -104,7 +107,8 @@ export const home = {
 			{ title: 'Météo', text: 'Tapez météo Lyon. La ville n’est envoyée à Open-Meteo qu’après votre accord.', tag: '0.8.0' },
 			{ title: 'Batterie', text: 'Votre PC et vos appareils Bluetooth dans un panneau, même ceux que Windows ne sait pas lire.', tag: '0.8.0' },
 			{ title: 'Presse-papiers et capture', text: 'Win + Alt + V ouvre l’historique du presse-papiers. Win + Alt + C copie une couleur, un texte ou un code QR depuis l’écran.', tag: '0.9.0' },
-			{ title: 'Réglages', text: 'Choisissez l’écran, le thème, la langue et les raccourcis. Sumi arrive aussi sur le Microsoft Store.', tag: 'prochaine' },
+			{ title: 'Réglages', text: 'Choisissez la langue, les raccourcis et ce qui se range seul.', tag: '0.10.0' },
+			{ title: 'Votre écran', text: 'Choisissez l’écran où se trouve l’île.', tag: '0.11.0' },
 		],
 		quietTitle: 'Jamais encombrante.',
 		quiet: [
