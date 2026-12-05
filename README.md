@@ -16,13 +16,13 @@
 Sumi puts a small black pill at the top of your screen. It shows the time, then changes when something happens: a song starts, an app turns on your microphone, a timer runs out. Click it for controls.
 
 > [!NOTE]
-> Sumi is in early development. Version 0.10.0 shows the time, adds the date when you rest the cursor on it, opens into a panel when you click it, hides while a game or video is fullscreen, shows your music with its controls and the volume, puts a dot beside the island while an app uses your microphone or camera, opens a command bar for a timer, an app, the weather or a question, tucks into a line at the top when you swipe it away or leave it at rest, shows the batteries of your PC and your devices, even ones Windows doesn't show, opens your clipboard history in the command bar, and copies a color, text or a QR code from the screen. In its settings, you pick the language, the shortcuts and what tucks itself away. Watch the repository (Custom → Releases) to hear about new versions.
+> Sumi is in early development. Version 0.10.1 shows the time, adds the date when you rest the cursor on it, opens into a panel when you click it, hides while a game or video is fullscreen, shows your music with its controls and the volume, puts a dot beside the island while an app uses your microphone or camera, opens a command bar for a timer, an app, the weather or a question, tucks into a line at the top when you swipe it away or leave it at rest, shows the batteries of your PC and your devices, even ones Windows doesn't show, opens your clipboard history in the command bar, and copies a color, text or a QR code from the screen. In its settings, you pick the language, the shortcuts and what tucks itself away. Watch the repository (Custom → Releases) to hear about new versions.
 
 ## Download
 
 [**Download Sumi for Windows**](https://github.com/Rateur/sumi/releases/latest/download/Sumi-setup.exe) (10 and 11, 64-bit), or pick a version on the [releases page](https://github.com/Rateur/sumi/releases).
 
-The installer isn't signed yet. Your browser may hold it as rarely downloaded: keep it from its downloads list. Windows then warns about an unknown publisher: click **More info**, then **Run anyway**. A Microsoft Store version, signed by Microsoft, is on its way: see the [code signing policy](https://sumi.rateur.fr/docs/code-signing/). Sumi starts with Windows. Its tray icon opens its [settings](https://sumi.rateur.fr/docs/settings/) and quits it.
+The installer isn't signed yet. Your browser may hold it as rarely downloaded: keep it from its downloads list. Windows then warns about an unknown publisher: click **More info**, then **Run anyway**. A Microsoft Store version, signed by Microsoft, is on its way: see the [code signing policy](https://sumi.rateur.fr/docs/code-signing/). Sumi starts with Windows. Right-click the island or its tray icon to open its [settings](https://sumi.rateur.fr/docs/settings/) or quit it.
 
 ## Roadmap
 
