@@ -1547,7 +1547,8 @@
   let volume = $state<number | null>(tauri ? null : 0.6)
   let leveling = $state(false)
   let loudness = $state<HTMLElement>()
-  const percent = new Intl.NumberFormat(lang, { style: 'percent' })
+  // Follows the language picked in the settings, as the island's other words do.
+  const percent = $derived(new Intl.NumberFormat(lang, { style: 'percent' }))
   // What each key moves it by, in %.
   const STEPS: Record<string, number> = { ArrowLeft: -2, ArrowDown: -2, ArrowRight: 2, ArrowUp: 2, PageDown: -10, PageUp: 10 }
   const playerOpen = $derived(!!parts.player)
